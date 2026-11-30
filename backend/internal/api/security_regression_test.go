@@ -367,3 +367,25 @@ func TestSecPushEndpointValidated(t *testing.T) {
 		}
 	}
 }
+
+// /auth/me must agree with requireAuth. A session whose user no longer resolves
+// gets 401 everywhere else; if /me still said "authenticated", the sign-in page
+// bounced the user straight back and "tap to sign in" did nothing.
+func TestSecMeRejectsUnresolvableSession(t *testing.T) {
+	f := newSecFixture(t)
+	b := f.login("b@example.test", "member-pass-1")
+	// Drop the user row underneath a live session (no revocation path runs).
+	if _, err := f.conn.Exec(`PRAGMA foreign_keys = OFF; DELETE FROM users WHERE id = ?`, f.memberID); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := f.do(b, http.MethodGet, "/api/v1/tasks", nil); code != http.StatusUnauthorized {
+		t.Fatalf("orphaned session on /tasks = %d, want 401", code)
+	}
+	code, body := f.do(b, http.MethodGet, "/api/v1/auth/me", nil)
+	if code != http.StatusOK {
+		t.Fatalf("/auth/me = %d", code)
+	}
+	if body["authenticated"] != false {
+		t.Errorf("/auth/me vouched for a session requireAuth rejects: %v", body)
+	}
+}

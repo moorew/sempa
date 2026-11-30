@@ -16,6 +16,7 @@
   import { fade } from 'svelte/transition';
   import { RefreshCw, Cloud, CloudOff, CloudUpload, CloudAlert, LogIn } from 'lucide-svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
 
   let nowMs = $state(Date.now());
   let hovered = $state(false);
@@ -91,7 +92,11 @@
 
   function onClick() {
     if (syncStore.needsAuth) {
-      void goto('/login');
+      // reauth=1: the server has rejected our session even if /auth/me still
+      // vouches for it (an older server, or a cookie that outlived the Bearer),
+      // so /login must show the form instead of bouncing straight back here.
+      const here = page.url.pathname + page.url.search;
+      void goto(`/login?reauth=1&redirect=${encodeURIComponent(here)}`);
     } else if (syncStore.lastError) {
       alert(`Sync error:\n\n${syncStore.lastError}`);
     } else {
