@@ -37,7 +37,16 @@
     const id = focusId;
     if (!id) return;
     untrack(() => { collapsed[id] = false; });
-    tick().then(() => list?.querySelector(`[data-project="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    // Scroll only this list. scrollIntoView() also scrolls every scrollable
+    // ancestor — the page and the day board — which made the board jump each
+    // time a project bar was clicked.
+    tick().then(() => {
+      const row = list?.querySelector<HTMLElement>(`[data-project="${id}"]`);
+      if (!list || !row) return;
+      const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+      const visible = top >= list.scrollTop && top + Math.min(row.offsetHeight, list.clientHeight) <= list.scrollTop + list.clientHeight;
+      if (!visible) list.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
+    });
   });
 
   const open = (t: Task) => t.status !== 'done' && t.status !== 'cancelled';
