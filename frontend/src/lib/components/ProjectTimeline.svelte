@@ -129,7 +129,7 @@
     {#each bars as b (b.p.id)}
       <button type="button"
               class="bar"
-              class:clip-start={b.clipStart}
+              class:clip-start={b.clipStart || labelShift(b) > 0}
               class:open-end={b.openEnd}
               class:overdue={b.overdue}
               class:selected={selectedId === b.p.id}
@@ -137,9 +137,14 @@
               aria-pressed={selectedId === b.p.id}
               style="grid-column: {b.col} / span {b.span}; grid-row: {b.lane}; --pc: {b.p.color};"
               title={tip(b)}
+              onmousedown={(e) => e.preventDefault()}
               onclick={() => onSelect(b.p.id)}>
-        <!-- Shifted so a long bar's label stays in view as the board scrolls. -->
-        <span class="label" style="margin-left: {labelShift(b)}px; max-width: calc(100% - {labelShift(b)}px);">
+        <!-- The visible body of the bar. A project that started before the
+             first visible day is drawn from the board's edge (with a ‹) rather
+             than running under it, so its outline and label are never cut. -->
+        <span class="fill" style="left: {labelShift(b) > 0 ? labelShift(b) + 3 : 0}px;" aria-hidden="true"></span>
+        <span class="label" style="margin-left: {labelShift(b) > 0 ? labelShift(b) + 3 : 0}px; max-width: calc(100% - {labelShift(b) > 0 ? labelShift(b) + 3 : 0}px);">
+          {#if b.clipStart || labelShift(b) > 0}<span class="more" aria-hidden="true">‹</span>{/if}
           <span class="dot"></span>
           <span class="truncate">{b.p.title || 'Untitled project'}</span>
           {#if b.toPlan}
@@ -147,7 +152,7 @@
           {/if}
           {#if b.overdue}<span class="count due">overdue</span>{/if}
         </span>
-        {#each b.days as d (d.idx)}
+        {#each b.days.filter((d) => d.idx * stride + 120 > labelShift(b) + 10) as d (d.idx)}
           <span class="pip" class:all-done={d.open === 0}
                 style="left: calc({d.idx} * {stride}px + 120px);"
                 aria-hidden="true"></span>
@@ -163,8 +168,11 @@
     display: grid;
     width: max-content;
     column-gap: 0.875rem;
-    row-gap: 4px;
+    row-gap: 9px;
     grid-auto-rows: 26px;
+    /* Room for the selected ring (2px) and the day marks under each bar: the
+       board scroller hides vertical overflow, which clipped the ring's top. */
+    padding: 3px 0 2px;
     margin-bottom: 10px;
   }
   .bar {
@@ -172,23 +180,32 @@
     display: flex;
     align-items: center;
     min-width: 0;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--pc) 16%, var(--sempa-bg-panel));
-    border: 1px solid color-mix(in srgb, var(--pc) 34%, transparent);
     color: var(--sempa-text);
     font-size: 12px;
     font-weight: 700;
     text-align: left;
+  }
+  .bar:focus-visible { outline: none; }
+  .fill {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pc) 16%, var(--sempa-bg-panel));
+    border: 1px solid color-mix(in srgb, var(--pc) 34%, transparent);
     transition: background 0.15s, box-shadow 0.15s;
   }
-  .bar:hover { background: color-mix(in srgb, var(--pc) 24%, var(--sempa-bg-panel)); }
-  .bar.selected { box-shadow: 0 0 0 2px var(--pc); background: color-mix(in srgb, var(--pc) 28%, var(--sempa-bg-panel)); }
+  .label { position: relative; }
+  .bar:hover .fill { background: color-mix(in srgb, var(--pc) 24%, var(--sempa-bg-panel)); }
+  .bar.selected .fill { box-shadow: 0 0 0 2px var(--pc); background: color-mix(in srgb, var(--pc) 28%, var(--sempa-bg-panel)); }
+  .bar:focus-visible .fill { box-shadow: 0 0 0 2px var(--sempa-accent); }
   .bar.muted { opacity: 0.55; }
   .bar.muted:hover { opacity: 1; }
-  /* Runs on past the rendered range: square + fade that end. */
-  .bar.clip-start { border-top-left-radius: 4px; border-bottom-left-radius: 4px; border-left-style: dashed; }
-  .bar.open-end   { border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-right-style: dashed; }
-  .bar.overdue    { border-color: color-mix(in srgb, #c0392b 55%, transparent); }
+  /* Runs on past what's shown: square + dash that end. */
+  .bar.clip-start .fill { border-top-left-radius: 6px; border-bottom-left-radius: 6px; border-left-style: dashed; }
+  .bar.open-end .fill   { border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-right-style: dashed; }
+  .bar.overdue .fill    { border-color: color-mix(in srgb, #c0392b 55%, transparent); }
   .label {
     display: flex;
     align-items: center;
@@ -198,6 +215,8 @@
     padding: 0 10px;
   }
   .bar:has(.flag) .label { padding-right: 22px; }
+  /* Started before the first visible day: a chevron says it carries on. */
+  .more { margin-right: -2px; font-size: 15px; line-height: 1; color: color-mix(in srgb, var(--pc) 70%, var(--sempa-text)); }
   .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--pc); flex-shrink: 0; }
   .count {
     flex-shrink: 0;
@@ -210,10 +229,10 @@
   }
   .count.due { background: color-mix(in srgb, #c0392b 18%, transparent); color: #c0392b; }
   /* A day in the bar's span that has this project's tasks: a small mark at the
-     day's centre along the bottom edge (hollow once that day's are all done). */
+     day's centre just under the bar (hollow once that day's are all done). */
   .pip {
     position: absolute;
-    bottom: 2px;
+    bottom: -6px;
     width: 14px;
     height: 3px;
     margin-left: -7px;

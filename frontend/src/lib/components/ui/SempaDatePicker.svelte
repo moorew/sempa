@@ -78,9 +78,30 @@
     return out;
   });
 
+  // The menu is wider than a narrow trigger. Opening it left-aligned from a
+  // picker near the right edge (the project page's Target date) ran it off the
+  // screen, so open it right-aligned when there isn't room to the right.
+  let alignRight = $state(false);
+  const MENU_W = 272; // 17rem
+
+  // Right edge of the visible area: the window, or a nearer ancestor that clips
+  // (a scrolling page body clips sideways too, since overflow-y implies x).
+  function clipRight(): number {
+    let right = window.innerWidth;
+    for (let el = rootEl?.parentElement; el; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.overflowX !== 'visible') right = Math.min(right, el.getBoundingClientRect().right);
+    }
+    return right;
+  }
+
   function toggle() {
     if (disabled) return;
-    if (!open) syncView();
+    if (!open) {
+      syncView();
+      const r = rootEl?.getBoundingClientRect();
+      alignRight = !!r && r.left + MENU_W > clipRight() - 8 && r.right - MENU_W >= 8;
+    }
     open = !open;
   }
 
@@ -153,7 +174,7 @@
     <div style="position: fixed; inset: 0; z-index: 59;" onclick={() => (open = false)}></div>
 
     <!-- Calendar dropdown -->
-    <div class="sempa-date-menu" role="dialog" aria-label="Choose date">
+    <div class="sempa-date-menu" class:align-right={alignRight} role="dialog" aria-label="Choose date">
       <!-- Month nav -->
       <div class="flex items-center justify-between px-3 py-2">
         <button type="button" onclick={prevMonth} aria-label="Previous month"
@@ -221,6 +242,7 @@
     box-shadow: var(--sempa-shadow-2);
     animation: sempa-fade-in 140ms ease both;
   }
+  .sempa-date-menu.align-right { left: auto; right: 0; }
   .sempa-date-day:hover {
     background: var(--sempa-fill);
   }

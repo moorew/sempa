@@ -6,6 +6,20 @@ based on [Keep a Changelog](https://keepachangelog.com/), and Sempa follows
 (`vX.Y.Z`) with auto-generated notes on the
 [Releases page](https://github.com/moorew/sempa/releases).
 
+## [1.33.1] - 2026-11-30
+
+### Fixed
+- **Clicking a project bar made the board jump.** Opening the project in the
+  side panel scrolled the whole page and board along with the panel's list.
+  Now only the list scrolls.
+- **Project bars ran under the board's left edge.** A project that started
+  before the first visible day is now drawn from the edge of the board with a
+  ‹, so its outline and title are never cut off. The highlight ring's top edge
+  is no longer clipped, and the day marks sit just under each bar instead of
+  under its title.
+- **The project page's Target date picker ran off the right edge.** Date
+  pickers near the right edge now open right-aligned.
+
 ## [1.33.0] - 2026-11-30
 
 ### Added
