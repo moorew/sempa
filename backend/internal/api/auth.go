@@ -603,6 +603,14 @@ func (h *authHandler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entry, ok := h.extractSession(r)
+	// Same test requireAuth applies: a session whose user no longer resolves is
+	// rejected on every other route ("session no longer valid"), so reporting it
+	// as signed in here left clients stuck. The sync indicator said "Signed out —
+	// tap to sign in", and /login asked /me, heard "authenticated", and bounced
+	// straight back, so the tap appeared to do nothing.
+	if ok && h.resolveOwnerScope(r, entry) == "" {
+		ok = false
+	}
 	if !ok {
 		respond(w, http.StatusOK, map[string]any{
 			"authenticated":  false,

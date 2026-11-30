@@ -6,6 +6,28 @@ based on [Keep a Changelog](https://keepachangelog.com/), and Sempa follows
 (`vX.Y.Z`) with auto-generated notes on the
 [Releases page](https://github.com/moorew/sempa/releases).
 
+## [1.33.0] - 2026-11-30
+
+### Added
+- **See a project's tasks on the day board.** Each project bar now has a small
+  mark under every day that has one of its tasks (hollow once that day's are
+  done). Click a bar to highlight the project, like selecting an all-day event:
+  its tasks stay lit in every day column, the rest fade, and the Projects tab
+  opens on it. Click the bar again or press Esc to clear.
+
+### Fixed
+- **Project titles and today's column slid under the board's left edge.** The
+  board assumed a smaller gap between day columns than it draws, so each
+  re-anchor or scroll back drifted it a little further. Long projects' titles
+  also now stay visible as you scroll on every desktop platform.
+- **The board stayed on the last day you opened it.** Left open overnight or
+  for a few days, the day board (and the week view) now moves on to today if
+  that's where you were, instead of waiting for you to press Today.
+- **"Signed out — tap to sign in" did nothing.** If the server had stopped
+  accepting a session, the sign-in check still called it valid and sent you
+  straight back to the app. The tap now opens the sign-in form and returns you
+  where you were. A "not allowed" response no longer shows as signed out.
+
 ## [1.32.0] - 2026-11-24
 
 ### Added

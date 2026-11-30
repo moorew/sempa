@@ -118,7 +118,10 @@ async function serverFetch(path: string, init?: RequestInit): Promise<Response> 
 // erroring" rather than "signed out" (reachable() only ever probed /health).
 function noteAuthOutcome(path: string, res: Response): void {
     if (path.startsWith('/api/v1/health')) return;
-    const failed = res.status === 401 || res.status === 403;
+    // 401 only. A 403 means "signed in, but not allowed to do this" (an
+    // admin-only route, a paired Dock's restricted token): signing in again
+    // can't fix it, so it mustn't put up a "Signed out — tap to sign in".
+    const failed = res.status === 401;
     if (failed) {
         if (!syncStore.needsAuth) syncStore._set({ needsAuth: true });
     } else if (res.ok && syncStore.needsAuth) {

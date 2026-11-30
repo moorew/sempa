@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { clock } from '$lib/stores/clock.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { api } from '$lib/api';
@@ -20,6 +21,19 @@
   import { celebrate } from '$lib/celebrate';
 
   let weekStartDate = $derived(page.params.weekStart ?? calcWeekStart(today()));
+
+  // Left open across a week boundary on the current week, follow it to the new
+  // one (same as the day board does with today) instead of staying on last week.
+  let lastWeek = calcWeekStart(clock.today);
+  $effect(() => {
+    const now = calcWeekStart(clock.today);
+    untrack(() => {
+      if (now === lastWeek) return;
+      const was = lastWeek;
+      lastWeek = now;
+      if (weekStartDate === was) void goto(`/week/${now}`, { replaceState: true });
+    });
+  });
 
   // ── Tag filter (shared with the day view via the same localStorage key) ────
   let filterTags  = $state<string[]>([]);

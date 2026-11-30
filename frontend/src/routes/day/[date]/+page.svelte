@@ -49,6 +49,22 @@
   // Whether the anchored day is today — drives the always-present "Today" jump.
   const onToday = $derived(date === todayDate);
 
+  // Follow the day boundary. A window left open (desktop tray, a backgrounded
+  // phone, the Dock) keeps its /day/<date> URL, so after midnight — or after
+  // two days away — the board stayed anchored on the last day you opened it
+  // until you pressed Today. If you were on "today" when the date rolled over,
+  // move with it; a day you navigated to on purpose is left alone.
+  let lastToday = clock.today;
+  $effect(() => {
+    const now = clock.today;
+    untrack(() => {
+      if (now === lastToday) return;
+      const was = lastToday;
+      lastToday = now;
+      if (date === was) void goto(`/day/${now}`, { replaceState: true });
+    });
+  });
+
   let tasks   = $state<Task[]>([]);
   let loading = $state(true);
   let error   = $state<string | null>(null);
@@ -106,9 +122,22 @@
     void projectStore.open;
     untrack(() => { void loadProjectTasks(); });
   });
+  // Clicking a project bar spotlights it, like selecting an all-day event in a
+  // calendar: its tasks stay lit in every day column, the rest dim, and the
+  // Projects tab opens on it. Click the bar again (or Esc) to clear.
+  let highlightProjectId = $state<string | null>(null);
   function selectProject(id: string) {
+    if (highlightProjectId === id) { highlightProjectId = null; return; }
+    highlightProjectId = id;
     focusProjectId = id;
     rightPanel = 'projects';
+  }
+  // A project closed or deleted while spotlit must not leave the board dimmed.
+  const activeHighlight = $derived(
+    highlightProjectId && projectStore.open.some((p) => p.id === highlightProjectId) ? highlightProjectId : null,
+  );
+  function onHighlightKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && highlightProjectId && !panelOpen) highlightProjectId = null;
   }
 
   let panelOpen   = $state(false);
@@ -155,7 +184,7 @@
   const WEEK = 7;
   const PAST_BUFFER = 7;     // day columns rendered before the anchor (left runway)
   const FUTURE_BUFFER = 21;  // day columns rendered after the anchor
-  const COL_FALLBACK = 236;  // w-56 (224) + gap-3 (12); only used pre-layout
+  const COL_FALLBACK = 254;  // w-60 (240) + gap-3.5 (14); only used pre-layout
 
   // Inclusive start / exclusive end day-offsets from `date`. Grown by the scroll
   // handler; reset whenever the anchor changes.
@@ -164,6 +193,10 @@
   // Offset of the left-most visible column — drives the header's date label so
   // it tracks what you've scrolled to, not just the anchor.
   let firstVisibleOffset = $state(0);
+  // Horizontal scroll + column stride in px, so the project band can keep each
+  // bar's title inside the visible part of the board (see ProjectTimeline).
+  let boardScrollLeft = $state(0);
+  let boardStride = $state(COL_FALLBACK);
 
   const columns = $derived(
     Array.from({ length: colEnd - colStart }, (_, i) => {
@@ -334,6 +367,8 @@
     const stride = colStride();
     weekGrid.scrollLeft = (0 - colStart) * stride;
     firstVisibleOffset = 0;
+    boardScrollLeft = weekGrid.scrollLeft;
+    boardStride = stride;
   });
 
   // Re-fetch when another platform broadcasts a change
@@ -543,8 +578,13 @@
   // Measure the real per-column stride from the DOM so prepend compensation and
   // week jumps stay exact under browser zoom (rem-based widths drift otherwise).
   function colStride(): number {
-    const el = weekGrid?.querySelector('[data-daycol]');
-    return el instanceof HTMLElement ? el.offsetWidth + 12 : COL_FALLBACK;
+    // Measure the real stride (column + gap) between two adjacent columns. A
+    // hard-coded gap drifted from the CSS one (12 vs gap-3.5's 14px), so every
+    // re-anchor and leftward extension slid the board a few px further, until
+    // today's column and the project labels sat clipped under the left edge.
+    const cols = weekGrid?.querySelectorAll<HTMLElement>('[data-daycol]');
+    if (cols && cols.length >= 2) return cols[1].offsetLeft - cols[0].offsetLeft;
+    return COL_FALLBACK;
   }
 
   // Grow the rendered range as the user nears either edge. Prepending shifts all
@@ -556,6 +596,8 @@
     const stride = colStride();
     const { scrollLeft, scrollWidth, clientWidth } = weekGrid;
     firstVisibleOffset = colStart + Math.round(scrollLeft / stride);
+    boardScrollLeft = scrollLeft;
+    boardStride = stride;
     if (extending) return;
     const edge = stride * 3;
     if (scrollWidth - clientWidth - scrollLeft < edge) {
@@ -824,6 +866,7 @@
     if (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'n' && !panelOpen) { e.preventDefault(); openCreate(date); }
+    onHighlightKey(e);
     if (e.key === 'e' && !panelOpen && hoveredTaskId) {
       e.preventDefault();
       const t = tasks.find(t => t.id === hoveredTaskId);
@@ -1453,7 +1496,8 @@
            class="flex flex-1 min-h-0 flex-col overflow-x-auto overflow-y-hidden" data-weekgrid>
         <ProjectTimeline dates={columns.map((c) => c.date)} projects={projectStore.open}
                          {projectTasks} today={todayDate}
-                         selectedId={activePanel === 'projects' ? focusProjectId : null}
+                         selectedId={activeHighlight}
+                         viewLeft={boardScrollLeft} stride={boardStride}
                          onSelect={selectProject} />
         <div class="flex w-max flex-[1_1_auto] min-h-0 items-stretch gap-3.5">
         {#each columns as day (day.date)}
@@ -1462,6 +1506,7 @@
               date={day.date} dayName={day.dayName} dayNum={day.dayNum}
               isToday={day.isToday} isWeekend={day.isWeekend}
               tasks={dayTasks(day.date)}
+              highlightProjectId={activeHighlight}
               isDragOver={dragOverDate === day.date}
               onTaskDragStart={handleDragStart}
               onTaskFocusClick={handleFocus}

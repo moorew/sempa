@@ -162,9 +162,12 @@
     if (errParam === 'not_allowed') error = 'Your Google account is not authorised for this Sempa instance.';
     else if (errParam) error = 'Google sign-in was cancelled or failed. Please try again.';
 
-    // Check for existing session first
+    // Check for existing session first — unless we were sent here because the
+    // server rejected that session (reauth=1 from the sync indicator). Trusting
+    // /me then just bounced back to the app, so "tap to sign in" did nothing.
+    const reauth = page.url.searchParams.get('reauth') === '1';
     try {
-      const me = await api.auth.me();
+      const me = reauth ? { authenticated: false } : await api.auth.me();
       if (me.authenticated) {
         goto(redirectTarget, { replaceState: true });
         return;

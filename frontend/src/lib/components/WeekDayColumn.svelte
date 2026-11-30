@@ -16,6 +16,7 @@
     isToday,
     isWeekend,
     tasks,       // all non-cancelled tasks for this day
+    highlightProjectId = null, // a spotlit project: its tasks stay lit, the rest dim
     isDragOver,
     onTaskDragStart,
     onTaskFocusClick,
@@ -34,6 +35,7 @@
     date: string; dayName: string; dayNum: string;
     isToday: boolean; isWeekend: boolean;
     tasks: Task[]; isDragOver: boolean;
+    highlightProjectId?: string | null;
     onTaskDragStart: (id: string) => void;
     onTaskFocusClick?: (id: string, title: string) => void;
     onTaskFocusMode?: (id: string) => void;
@@ -177,7 +179,8 @@
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div role="list" bind:this={taskListEl} class="flex flex-col gap-2 p-2">
         {#each active as task, i (task.id)}
-          <div data-task-idx={i} animate:flip={{ duration: 180 }}>
+          <div data-task-idx={i} animate:flip={{ duration: 180 }}
+               class="spot" class:spot-dim={highlightProjectId && task.project_id !== highlightProjectId}>
             {#if isDragOver && insertIdx === i}
               <div class="drop-line mx-1 mb-2" style="background:var(--sempa-accent);"></div>
             {/if}
@@ -229,11 +232,13 @@
         {#if showDone}
           <div class="flex flex-col gap-1.5 pt-1 pb-1">
             {#each done as task (task.id)}
+              <div class="spot" class:spot-dim={highlightProjectId && task.project_id !== highlightProjectId}>
               <TaskCard {task} accent="bg-green-400"
                        onDragStart={onTaskDragStart}
                        onComplete={onTaskComplete}
                        onTrash={onTaskTrash}
                        onClick={onTaskClick} />
+              </div>
             {/each}
           </div>
         {/if}
@@ -244,6 +249,11 @@
 </div>
 
 <style>
+  /* Project spotlight: everything outside the spotlit project steps back. */
+  .spot { transition: opacity 0.18s ease, filter 0.18s ease; }
+  .spot-dim { opacity: 0.32; filter: saturate(0.4); }
+  .spot-dim:hover { opacity: 0.8; filter: none; }
+
   /* Pill day header: soft fill pill; today is the single solid btn-bg pill. */
   .day-pill {
     display: inline-flex; align-items: baseline; gap: 6px;
