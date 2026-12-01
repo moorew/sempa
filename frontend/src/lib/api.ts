@@ -51,6 +51,22 @@ export interface AiGatewayModel {
   reason?: string;
 }
 export type AiProvider = 'ollama' | 'aperture';
+export interface McpSettings {
+  enabled: boolean;
+  allow_writes: boolean;
+  allow_deletes: boolean;
+  endpoint: string;    // the URL to give an MCP client (APP_URL + /mcp)
+  on_tailnet: boolean; // whether THIS request reached the server over the tailnet
+}
+
+export interface McpToken {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
 export interface AiTitleConfig {
   enabled: boolean;
   /** Where AI requests go: the Ollama host below, or the Aperture gateway. */
@@ -450,6 +466,18 @@ const httpApi = {
     list: () =>
       req<Array<{ id: string; device_name: string; platform: string; approved_at: string | null; created_at: string }>>('/api/v1/devices'),
     revoke: (id: string) => req<void>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
+  },
+
+  // AI assistant (MCP server). Server-only (not in LOCAL_CORE): the switch is
+  // instance-wide and admin-only; tokens are per member and shown once.
+  mcp: {
+    getSettings: () => req<McpSettings>('/api/v1/mcp/settings'),
+    putSettings: (s: Pick<McpSettings, 'enabled' | 'allow_writes' | 'allow_deletes'>) =>
+      req<McpSettings>('/api/v1/mcp/settings', { method: 'PUT', body: body(s) }),
+    listTokens: () => req<McpToken[]>('/api/v1/mcp/tokens'),
+    createToken: (name: string) =>
+      req<McpToken & { token: string }>('/api/v1/mcp/tokens', { method: 'POST', body: body({ name }) }),
+    revokeToken: (id: string) => req<void>(`/api/v1/mcp/tokens/${id}`, { method: 'DELETE' }),
   },
 
   notifications: {

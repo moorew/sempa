@@ -228,6 +228,7 @@ func sanitizeSnapshot(ctx context.Context, snapPath, mode string) error {
 	stmts := []string{
 		`UPDATE backup_settings SET passphrase = NULL, destinations = '[]'`,
 		`DELETE FROM sessions`,
+		`DELETE FROM mcp_tokens`,
 		`UPDATE paired_devices SET token = NULL`,
 	}
 	if mode == ModeExcludeSecrets {
@@ -254,6 +255,8 @@ var restoreSkip = map[string]bool{
 	// Never bring back login tokens: an older bundle would revive sessions that
 	// were logged out or revoked after it was taken.
 	"sessions": true,
+	// Same for assistant (MCP) tokens: a restore must not revive a revoked one.
+	"mcp_tokens": true,
 }
 
 // Restore replaces ALL data from the bundle read from src. If the bundle is

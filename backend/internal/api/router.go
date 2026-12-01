@@ -139,6 +139,17 @@ func NewRouter(database *sql.DB, cfg config.Config, blobs *blob.Store, vapidPubl
 		pulls:      map[string]*pullState{},
 	}
 
+	mcp := &mcpServer{
+		cfg:     cfg,
+		auth:    auth,
+		configs: configStore,
+		tokens:  auth.mcpTokens,
+		router:  r,
+	}
+	// MCP server for AI assistants (mcp.go). Off by default, tailnet-only, and
+	// token-authenticated: it does its own checks, outside the session group.
+	r.Handle("/mcp", mcp)
+
 	r.Route("/api/v1", func(r chi.Router) {
 		// Public: health + auth endpoints
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -435,6 +446,16 @@ func NewRouter(database *sql.DB, cfg config.Config, blobs *blob.Store, vapidPubl
 					r.Get("/pull", integrations.aiTitlePullStatus)
 					r.Post("/remove", integrations.aiTitleRemove)
 				})
+			})
+
+			// AI assistant (MCP) settings: the instance switch is admin-only;
+			// every member manages their own access tokens.
+			r.Route("/mcp", func(r chi.Router) {
+				r.Get("/settings", mcp.settings)
+				r.With(auth.requireAdmin).Put("/settings", mcp.putSettings)
+				r.Get("/tokens", mcp.listTokens)
+				r.Post("/tokens", mcp.createToken)
+				r.Delete("/tokens/{id}", mcp.deleteToken)
 			})
 
 			// AI-assist features (all run on the local model; return

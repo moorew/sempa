@@ -441,6 +441,17 @@ func (h *taskHandler) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// An empty string clears these, as it already does for remind_at and
+	// project_id: JSON null reads as "unchanged", so "" is the only way to say
+	// "unset" (move to the backlog, reopen, drop a timebox). Stored as "", a
+	// planned_date matched no day and wasn't the backlog either.
+	for _, f := range []**string{&task.PlannedDate, &task.WeekStart, &task.CompletedAt,
+		&task.ScheduledStart, &task.ScheduledEnd, &task.RoughlyAt} {
+		if *f != nil && **f == "" {
+			*f = nil
+		}
+	}
+
 	// Auto-stamp completed_at when moving to done for the first time
 	if req.Status != nil && *req.Status == "done" && task.CompletedAt == nil {
 		now := time.Now().UTC().Format(time.RFC3339)

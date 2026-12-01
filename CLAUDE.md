@@ -160,6 +160,13 @@ CI overrides — are in the private `sempa-ops` guide.)
   feature, and don't add API-key storage: passthrough models get their key in
   Aperture instead (see `docs/APERTURE.md`). Settings live under the
   `ai_title` integration key (`db.AITitleConfig`, `ResolveAI`).
+- **MCP server** (since 1.34): `POST /mcp` lets Claude etc. manage a member's
+  data. It's off by default (admin switch, plus separate write/delete
+  switches), tailnet-only (`onTailnet`, after `realIP`; Funnel refused), and
+  takes per-member `sempa_mcp_` tokens that aren't REST credentials. Tools
+  don't call stores: they make in-process requests to the `/api/v1` routes
+  (`mcpSession.call`), so add a new tool's routes to `mcpAllowed`. See
+  `docs/MCP.md`.
 - **App icons** (since 1.29) are all generated from one definition by
   `frontend/scripts/icons.py`: Tauri/Windows tiles, Linux hicolor + symbolic,
   Android launcher (legacy, round, adaptive foreground shared by the
@@ -327,6 +334,7 @@ the same area.
 
 - Contributing: `CONTRIBUTING.md`
 - Aperture AI, including how it works under the hood: `docs/APERTURE.md`
+- AI assistant (MCP server), setup and internals: `docs/MCP.md`
 - Security policy: `SECURITY.md`
 - Jira integration: `docs/JIRA.md`
 - Email → tasks, incl. the opt-in SMTP receiver + recipient token: `docs/EMAIL.md`
