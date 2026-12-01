@@ -1630,6 +1630,22 @@
         {/if}
       {/if}
     </section>
+
+    <!-- AI assistant (MCP): lets Claude etc. read and manage tasks. -->
+    <div class="set-group mt-3">
+      <a href="/settings/assistant" class="set-row set-row-link">
+        <span class="set-icon">
+          <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.4-4 8-9 8a9.9 9.9 0 0 1-4.3-1L3 20l1.4-3.7A7.6 7.6 0 0 1 3 12c0-4.4 4-8 9-8s9 3.6 9 8z"/>
+          </svg>
+        </span>
+        <span class="set-row-main">
+          <span class="set-label block">AI assistant</span>
+          <span class="set-desc block">Let Claude plan and manage your tasks over your tailnet</span>
+        </span>
+        {@render chevron()}
+      </a>
+    </div>
   </div>
 {/snippet}
 

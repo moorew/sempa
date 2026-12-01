@@ -170,8 +170,10 @@ func (h *authHandler) deleteUser(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusInternalServerError, "failed to delete user")
 		return
 	}
-	// A removed member's devices must stop working immediately.
+	// A removed member's devices and assistant tokens must stop working
+	// immediately.
 	h.sessions.deleteForUser(target.ID, target.Email, "")
+	_ = h.mcpTokens.DeleteForUser(r.Context(), target.ID)
 	respond(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 

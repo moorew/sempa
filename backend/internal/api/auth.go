@@ -385,6 +385,7 @@ type authHandler struct {
 	states     *stateStore
 	linkTokens *linkTokenStore
 	users      *db.UserStore
+	mcpTokens  *db.MCPTokenStore
 	throttle   *loginThrottle
 }
 
@@ -395,6 +396,7 @@ func newAuthHandler(cfg config.Config, database *sql.DB) *authHandler {
 		states:     newStateStore(),
 		linkTokens: newLinkTokenStore(),
 		users:      db.NewUserStore(database),
+		mcpTokens:  db.NewMCPTokenStore(database),
 		throttle:   newLoginThrottle(),
 	}
 	// No startup seed on purpose: the FIRST login after this deploys becomes the
@@ -666,6 +668,7 @@ type ctxKey int
 const (
 	userCtxKey  ctxKey = 0
 	ownerCtxKey ctxKey = 1
+	mcpCtxKey   ctxKey = 2
 )
 
 // currentSession returns the session entry attached by requireAuth, if any.
@@ -708,6 +711,13 @@ func (h *authHandler) resolveOwnerScope(r *http.Request, entry sessionEntry) str
 
 func (h *authHandler) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A tool call from the MCP server (mcp.go), which already checked the
+		// caller's token and tailnet address. The marker is a context value, so
+		// it can only be set in-process, never by a network client.
+		if mi, ok := r.Context().Value(mcpCtxKey).(mcpIdentity); ok {
+			h.serveMCPIdentity(w, r, mi, next)
+			return
+		}
 		if !h.authEnabled() {
 			// Single-user, no auth: everything is visible (unscoped).
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ownerCtxKey, db.SystemScope)))
