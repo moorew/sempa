@@ -50,9 +50,15 @@ func TestSyncChanges_IncrementalSinceCursor(t *testing.T) {
 	ctx := context.Background()
 	sync, tasks := newSyncTestDB(t)
 
-	// First batch, then grab the cursor.
-	if _, err := tasks.Create(ctx, CreateTaskParams{ID: uuid.New().String(), Title: "old", Status: "backlog"}); err != nil {
+	// First batch, then grab the cursor. The old row is backdated so it sorts
+	// before the cursor's second (which the filter includes).
+	old, err := tasks.Create(ctx, CreateTaskParams{ID: uuid.New().String(), Title: "old", Status: "backlog"})
+	if err != nil {
 		t.Fatalf("create old: %v", err)
+	}
+	if _, err := tasks.db.ExecContext(ctx,
+		`UPDATE tasks SET updated_at = datetime('now','-1 day') WHERE id = ?`, old.ID); err != nil {
+		t.Fatalf("backdate old: %v", err)
 	}
 	first, err := sync.Changes(ctx, "", SystemScope)
 	if err != nil {
@@ -80,6 +86,34 @@ func TestSyncChanges_IncrementalSinceCursor(t *testing.T) {
 	}
 	if delta.Tasks[0].Title != "new" {
 		t.Fatalf("incremental: want the new task, got %q", delta.Tasks[0].Title)
+	}
+}
+
+// A write in the same second the cursor was taken, but after the pull, must
+// still reach the client on its next pull. Three tasks created in one burst by
+// the assistant lost the last two this way when the filter was strict.
+func TestSyncChanges_SameSecondWriteAfterPull(t *testing.T) {
+	ctx := context.Background()
+	sync, tasks := newSyncTestDB(t)
+
+	first, err := sync.Changes(ctx, "", SystemScope)
+	if err != nil {
+		t.Fatalf("first changes: %v", err)
+	}
+	created, err := tasks.Create(ctx, CreateTaskParams{ID: uuid.New().String(), Title: "burst", Status: "backlog"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	// Pin it to the cursor's exact second, as a same-second write would be.
+	if _, err := tasks.db.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, first.Cursor, created.ID); err != nil {
+		t.Fatalf("pin updated_at: %v", err)
+	}
+	delta, err := sync.Changes(ctx, first.Cursor, SystemScope)
+	if err != nil {
+		t.Fatalf("delta changes: %v", err)
+	}
+	if len(delta.Tasks) != 1 || delta.Tasks[0].ID != created.ID {
+		t.Fatalf("same-second write: want the burst task, got %d tasks", len(delta.Tasks))
 	}
 }
 

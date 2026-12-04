@@ -87,9 +87,13 @@ func (s *SyncStore) ClearTombstone(ctx context.Context, entityType, entityID str
 //
 // Comparisons are lexicographic on the `datetime('now')` text format
 // (YYYY-MM-DD HH:MM:SS, UTC, fixed width) which all updated_at columns use, so
-// string ordering equals chronological ordering. Resolution is one second;
-// same-second concurrent writes are reconciled by the client's idempotent,
-// id-keyed last-write-wins upsert and by the live SSE channel.
+// string ordering equals chronological ordering. Resolution is one second, so
+// the filter is inclusive (>=): a row written later in the same second the
+// cursor was taken has the cursor's own timestamp, and a strict > would skip it
+// for good. (An assistant creating three tasks in one burst hit exactly that:
+// the first write's realtime event triggered a pull mid-burst.) Re-sending the
+// cursor's second is harmless, since the client's upsert is id-keyed
+// last-write-wins.
 func (s *SyncStore) Changes(ctx context.Context, since, ownerID string) (SyncChanges, error) {
 	out := SyncChanges{
 		Tasks:           []Task{},
@@ -109,7 +113,7 @@ func (s *SyncStore) Changes(ctx context.Context, since, ownerID string) (SyncCha
 		return out, err
 	}
 
-	// build assembles "WHERE 1=1 [AND updated_at > ?] [AND <scope>]" so the cursor
+	// build assembles "WHERE 1=1 [AND updated_at >= ?] [AND <scope>]" so the cursor
 	// filter and the per-table visibility scope compose cleanly. visScope is for
 	// shareable tables (own + shared), ownScope for personal ones, and an empty
 	// scope ("") leaves a table global (tags).
@@ -117,7 +121,7 @@ func (s *SyncStore) Changes(ctx context.Context, since, ownerID string) (SyncCha
 		q := " WHERE 1=1"
 		a := []any{}
 		if since != "" {
-			q += " AND updated_at > ?"
+			q += " AND updated_at >= ?"
 			a = append(a, since)
 		}
 		q += scopeFrag
@@ -284,7 +288,7 @@ func (s *SyncStore) Changes(ctx context.Context, since, ownerID string) (SyncCha
 	delQ := `SELECT entity_type, entity_id, deleted_at FROM sync_tombstones WHERE 1=1`
 	delArgs := []any{}
 	if since != "" {
-		delQ += ` AND deleted_at > ?`
+		delQ += ` AND deleted_at >= ?`
 		delArgs = append(delArgs, since)
 	}
 	if ownerID != SystemScope {
