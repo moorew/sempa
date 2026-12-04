@@ -55,7 +55,7 @@
   },
   "overrides": {
     "@capacitor/cli": {
-      "tar": "^7.5.19",
+      "tar": "^8.1.2",
       "@xmldom/xmldom": "^0.9.12",
       "uuid": "^11.1.1"
     },
