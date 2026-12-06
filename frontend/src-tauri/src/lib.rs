@@ -58,7 +58,7 @@ fn fit_to_screen<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) -> tauri::Res
     ))
 }
 
-/// Undo what deep-link `register_all()` did on a deb/rpm install in older versions:
+/// Undo what deep-link `register_all()` did on a deb/rpm install in versions before 1.34.2:
 /// it wrote `~/.local/share/applications/<binary>-handler.desktop` and made it
 /// the default `x-scheme-handler/sempa`, shadowing the packaged entry. Only a
 /// handler that points at this binary is removed, so an AppImage's is left alone.

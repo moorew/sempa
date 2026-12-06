@@ -6,7 +6,7 @@ based on [Keep a Changelog](https://keepachangelog.com/), and Sempa follows
 (`vX.Y.Z`) with auto-generated notes on the
 [Releases page](https://github.com/moorew/sempa/releases).
 
-## [Unreleased]
+## [1.34.2] - 2026-12-06
 
 ### Fixed
 - **Linux: the open window showed a generic icon and a second dock entry.**
