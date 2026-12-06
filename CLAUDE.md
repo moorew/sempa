@@ -248,6 +248,13 @@ the same area.
   `tauri.conf.json` on Linux builds only. Windows keeps `com.sempa.desktop`
   + the nsis/msi targets. **Don't change the Flathub id once submitted.** Dock
   id: `ca.sempa.Dock`.
+- **The window's app id is the GLib program name, not the identifier.** GTK 3
+  sends `g_get_prgname()` as the Wayland `app_id` / X11 `WM_CLASS`, which is the
+  binary name (`sempa`) unless set; a mismatch with the `.desktop` entry's
+  `StartupWMClass` gives a generic icon and a second dock entry. `run()` sets it
+  to the identifier before the builder starts GTK. `enableGTKAppId` doesn't fix
+  this. The deb/rpm entry is named `Sempa.desktop` (bundler uses productName), so
+  `StartupWMClass` carries the match. See `frontend/src-tauri/linux/README.md`.
 - **Tauri config is strict JSON — no comments.** A `"//"` key fails the build
   with `Additional properties are not allowed ('//' was unexpected)`. Keep notes
   in `frontend/src-tauri/linux/README.md`, not inline in the config.

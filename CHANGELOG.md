@@ -6,6 +6,23 @@ based on [Keep a Changelog](https://keepachangelog.com/), and Sempa follows
 (`vX.Y.Z`) with auto-generated notes on the
 [Releases page](https://github.com/moorew/sempa/releases).
 
+## [1.34.2] - 2026-12-06
+
+### Fixed
+- **Linux: the open window showed a generic icon and a second dock entry.**
+  The window reported its app id as `sempa`, while the launcher expects
+  `ca.sempa.Sempa`, so GNOME couldn't match the two. The window now reports
+  `ca.sempa.Sempa` on Wayland and X11, so it shows the Sempa icon and shares
+  one dock and alt-tab entry with the launcher.
+- **Linux: the window opened small on large screens.** The first launch now
+  sizes the window to the screen, and Sempa remembers its size and maximised
+  state from then on (and its position, where the desktop allows apps to set
+  it; GNOME on Wayland places windows itself).
+- **Linux: deb/rpm installs no longer register a second `sempa://` handler.**
+  The packaged launcher already handles `sempa://` links. Only the AppImage
+  registers one now, and the leftover `sempa-handler.desktop` from earlier
+  versions is removed on first launch.
+
 ## [1.33.1] - 2026-11-30
 
 ### Fixed
