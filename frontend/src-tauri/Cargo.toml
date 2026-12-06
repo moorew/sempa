@@ -46,6 +46,9 @@ tauri-plugin-global-shortcut = "2"
 # in the wry/tao dependency tree (0.18) to avoid a duplicate gtk build.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# Remembers the main window's size and position between launches (Linux only;
+# see lib.rs).
+tauri-plugin-window-state = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

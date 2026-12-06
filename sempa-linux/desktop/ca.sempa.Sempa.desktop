@@ -12,8 +12,13 @@ Terminal=false
 Categories=Office;ProjectManagement;
 Keywords=tasks;todo;planning;productivity;kanban;
 StartupNotify=true
-# Matches the GTK app-id Tauri derives from the reverse-DNS identifier, so the
-# shell associates the window with this launcher (icon, pinning, alt-tab).
+# Must equal the window's Wayland app_id / X11 WM_CLASS, case-sensitively, for
+# the shell to tie the window to this launcher (icon, pinning, one dock and
+# alt-tab entry). GTK takes those from the GLib program name, which is the
+# binary name (sempa) unless set, so lib.rs sets it to the identifier at
+# startup. deb/rpm/AppImage install this file as Sempa.desktop (the bundler
+# names it after productName), so the shell can't match on the file name and
+# this line is what links them.
 StartupWMClass=ca.sempa.Sempa
 # Registers sempa:// so OAuth redirects and deep links route back to the app.
 MimeType=x-scheme-handler/sempa;

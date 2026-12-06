@@ -27,6 +27,34 @@ fields (`Icon`, `StartupWMClass`, `MimeType`, launcher `Actions`) are hardcoded 
 they're deterministic regardless of package format. A rendered standalone copy for
 Flatpak/manual installs lives at `sempa-linux/desktop/ca.sempa.Sempa.desktop`.
 
+### Window app id
+
+GNOME and KDE tie a window to its launcher by matching the window's Wayland
+`app_id` (X11: `WM_CLASS`) against `StartupWMClass` or the `.desktop` file name,
+case-sensitively. Tauri doesn't derive that id from `identifier`: GTK 3 uses the
+GLib program name, which defaults to the binary name (`sempa`). `run()` in
+`src/lib.rs` therefore calls `glib::set_prgname(identifier)` before the Tauri
+builder initialises GTK, and a tiny plugin resets the X11 class (GTK capitalises
+it to `Ca.sempa.Sempa`). Check it with
+`WAYLAND_DEBUG=1 sempa 2>&1 | grep set_app_id`, which should print `ca.sempa.Sempa`.
+
+Tauri's `app.enableGTKAppId` is not a substitute: it sets the GApplication id and
+claims that D-Bus name, but GTK 3 still sends the program name as the `app_id`.
+
+The bundler names the installed entry after `productName` (`Sempa.desktop`), with
+no config to change it (only the Flatpak installs `ca.sempa.Sempa.desktop`). So
+for deb/rpm/AppImage, `StartupWMClass=ca.sempa.Sempa` is what does the matching:
+keep it equal to the identifier.
+
+### `sempa://` registration
+
+The packaged entry's `MimeType` registers the scheme on deb/rpm/Flatpak. Only the
+AppImage, which installs no entry, registers at runtime (deep-link
+`register_all()`, gated on `$APPIMAGE` in `src/lib.rs`). Earlier versions did
+that on every install, writing an icon-less `sempa-handler.desktop` and making it
+the default handler; a deb/rpm launch now removes that file if it points at the
+running binary.
+
 ## Icons & AppStream
 
 The canonical desktop-integration files (hicolor tree, scalable SVG, `-symbolic`,

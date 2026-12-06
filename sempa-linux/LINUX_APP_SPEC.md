@@ -40,10 +40,19 @@ native-weight Linux app.
 |---|---|
 | App ID (reverse-DNS) | `ca.sempa.Sempa` |
 | Binary | `sempa` |
-| Desktop entry | `ca.sempa.Sempa.desktop` · `StartupWMClass=ca.sempa.Sempa` |
+| Desktop entry | `ca.sempa.Sempa.desktop` (Flatpak) or `Sempa.desktop` (deb/rpm/AppImage) · `StartupWMClass=ca.sempa.Sempa` |
+| Window app id | `ca.sempa.Sempa` (Wayland `app_id`, X11 `WM_CLASS`) |
 | Icon theme name | `ca.sempa.Sempa` (hicolor + scalable SVG + symbolic) |
 | URL scheme | `sempa://` (OAuth redirect + deep links) |
 | AppStream | `ca.sempa.Sempa.metainfo.xml` (Flathub: summary, screenshots, releases, content rating, branding colors) |
+
+> **How the window gets its app id:** GTK 3 takes the Wayland `app_id` and the X11
+> `WM_CLASS` from the GLib program name, not from Tauri's identifier. Left alone that's
+> the binary name (`sempa`), so `lib.rs` sets it to the identifier before GTK starts
+> (and resets the X11 class GTK capitalises). Shells match it case-sensitively against
+> `StartupWMClass` and the desktop file name. The Tauri bundler names the deb/rpm/AppImage
+> entry after `productName` (`Sempa.desktop`) and there's no setting for that, so on
+> those formats `StartupWMClass` is what links the window to its launcher.
 
 > **Decision needed:** confirm the reverse-DNS namespace. `ca.sempa.*` assumes you own
 > `sempa.ca`. The app ID is effectively permanent once on Flathub — set it before first
