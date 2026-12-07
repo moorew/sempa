@@ -6,6 +6,22 @@ based on [Keep a Changelog](https://keepachangelog.com/), and Sempa follows
 (`vX.Y.Z`) with auto-generated notes on the
 [Releases page](https://github.com/moorew/sempa/releases).
 
+## [1.34.3] - 2026-12-07
+
+### Fixed
+- **Unfinished tasks didn't roll over to the new day.** The rollover banner
+  only looked at yesterday, so on a Monday it missed Friday's leftovers, and
+  it was worked out once when the board opened, so a window left open past
+  midnight never offered anything. It now gathers unfinished tasks from the
+  past 7 days, re-checks when the day turns over (a dismissal lasts for that
+  day only), and says "from earlier" when they aren't all yesterday's. The
+  planning ritual's carry-over step uses the same 7-day look-back.
+- **The update prompt offered the Windows installer on Linux.** The desktop
+  app now reports its OS, CPU architecture and how it was installed, and the
+  prompt downloads the matching file: the amd64 or arm64 `.deb`, the x86_64
+  or aarch64 `.rpm`, or the AppImage. Windows on ARM gets the arm64 installer.
+  Flatpak installs aren't prompted, since Flathub delivers their updates.
+
 ## [1.34.2] - 2026-12-06
 
 ### Fixed

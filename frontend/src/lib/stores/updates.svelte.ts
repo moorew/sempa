@@ -3,8 +3,8 @@
  *
  * LIVE (this file): polls the GitHub Releases feed for the repo, compares the
  * latest published version against the running build (__APP_VERSION__), and
- * exposes whether an update is available plus its release notes and the Windows
- * installer download URL. This powers the rail indicator, the update toast, and
+ * exposes whether an update is available plus its release notes and the download
+ * URL of the installer that matches this build (see findPlatformAsset). This powers the rail indicator, the update toast, and
  * the Settings → About panel on both web and desktop — no code signing needed.
  *
  * SCAFFOLD (tryDesktopSilentUpdate): the hook where a real Tauri
@@ -14,6 +14,7 @@
  */
 
 import { isCapacitor, hasLocalDb } from '$lib/platform';
+import { getInstallTarget, type InstallTarget } from '$lib/tauri/bridge';
 
 const REPO = 'moorew/sempa';
 const LAST_CHECK_KEY = 'sempa_update_last_check';
@@ -33,7 +34,7 @@ export type UpdateInfo = {
   version: string;      // latest release version, no leading "v"
   notes: string;        // release notes (markdown / plain)
   url: string;          // release page ("What's new")
-  downloadUrl: string;  // platform-correct asset (APK on Android, installer on Windows), else the release page
+  downloadUrl: string;  // platform-correct asset (APK, or this OS/arch/package format's installer), else the release page
   hasAsset: boolean;    // true when a real installer asset for this platform exists in the release
   publishedAt: string;
 };
@@ -57,17 +58,23 @@ function isNewer(a: string, b: string): boolean {
 
 type Asset = { name: string; browser_download_url: string };
 
-/** The x64 NSIS installer if present (matches the release workflow names), else
- *  any .exe/.msi. Returns null when the release has no Windows installer yet. */
-function findWindowsAsset(assets: Asset[]): string | null {
-  const byPref = (re: RegExp) => assets.find((a) => re.test(a.name))?.browser_download_url;
-  return (
-    byPref(/x64.*setup\.exe$/i) ||
-    byPref(/setup\.exe$/i) ||
-    byPref(/x64.*\.msi$/i) ||
-    byPref(/\.(exe|msi)$/i) ||
-    null
-  );
+// Release asset names (see the release workflows):
+//   Windows  Sempa_1.34.2_x64-setup.exe     Sempa_1.34.2_arm64-setup.exe
+//   deb      Sempa_1.34.2_amd64.deb         Sempa_1.34.2_arm64.deb
+//   rpm      Sempa-1.34.2-1.x86_64.rpm      Sempa-1.34.2-1.aarch64.rpm
+//   AppImage Sempa_1.34.2_amd64.AppImage    Sempa_1.34.2_aarch64.AppImage
+// Each build is matched on its own architecture, never "any .deb": an arm64
+// package on an amd64 machine is refused by the installer.
+const ARCH_TOKENS: Record<string, string> = {
+  x86_64: '(?:x64|amd64|x86_64)',
+  aarch64: '(?:arm64|aarch64)',
+};
+
+function findAsset(assets: Asset[], arch: string, suffix: string): string | null {
+  const tok = ARCH_TOKENS[arch];
+  if (!tok) return null;
+  const re = new RegExp(`[_.-]${tok}${suffix}$`, 'i');
+  return assets.find((a) => re.test(a.name))?.browser_download_url ?? null;
 }
 
 /** The Android APK if present, else null. (The `.aab` is for the Play Store, not
@@ -76,12 +83,23 @@ function findAndroidAsset(assets: Asset[]): string | null {
   return assets.find((a) => /\.apk$/i.test(a.name))?.browser_download_url ?? null;
 }
 
-/** The installer asset for the running platform — Android (Capacitor) gets the
- *  APK, desktop/web the Windows installer — or null if it isn't published yet.
- *  Returning null lets the store hold back the prompt until the asset exists,
- *  so tapping "Download" never dumps the user on the GitHub page mid-build. */
-function findPlatformAsset(assets: Asset[]): string | null {
-  return isCapacitor() ? findAndroidAsset(assets) : findWindowsAsset(assets);
+/** The installer asset for the running build — the APK on Android; on desktop
+ *  the installer for this OS, CPU and (on Linux) package format — or null if it
+ *  isn't published yet or there's nothing to download. Returning null lets the
+ *  store hold back the prompt until the asset exists, so tapping "Download"
+ *  never dumps the user on the GitHub page mid-build or hands them a file for
+ *  another platform. Flatpak gets null: Flathub delivers its updates. */
+function findPlatformAsset(assets: Asset[], target: InstallTarget | null): string | null {
+  if (isCapacitor()) return findAndroidAsset(assets);
+  if (!target) return null;
+  if (target.os === 'windows') return findAsset(assets, target.arch, '-setup\\.exe');
+  if (target.os !== 'linux') return null;
+  switch (target.format) {
+    case 'deb':      return findAsset(assets, target.arch, '\\.deb');
+    case 'rpm':      return findAsset(assets, target.arch, '\\.rpm');
+    case 'appimage': return findAsset(assets, target.arch, '\\.AppImage');
+    default:         return null;
+  }
 }
 
 function createUpdateStore() {
@@ -106,25 +124,29 @@ function createUpdateStore() {
     return ls()?.getItem(DISMISSED_KEY) !== info.version;
   });
 
+  // Desktop build's OS/arch/install format, asked of the Tauri shell once.
+  let targetPromise: Promise<InstallTarget | null> | null = null;
+
   async function fetchLatest(ch: UpdateChannel): Promise<UpdateInfo | null> {
+    const target = await (targetPromise ??= getInstallTarget());
     const headers = { Accept: 'application/vnd.github+json' };
     if (ch === 'prerelease') {
       const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, { headers });
       if (!res.ok) throw new Error(`GitHub responded ${res.status}`);
       const list = (await res.json()) as any[];
       const rel = list.find((r) => !r.draft);
-      return rel ? toInfo(rel) : null;
+      return rel ? toInfo(rel, target) : null;
     }
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers });
     if (res.status === 404) return null; // no published release yet
     if (!res.ok) throw new Error(`GitHub responded ${res.status}`);
-    return toInfo(await res.json());
+    return toInfo(await res.json(), target);
   }
 
-  function toInfo(rel: any): UpdateInfo {
+  function toInfo(rel: any, target: InstallTarget | null): UpdateInfo {
     const version = String(rel.tag_name ?? rel.name ?? '').replace(/^v/, '');
     const releasePage = rel.html_url ?? `https://github.com/${REPO}/releases`;
-    const asset = findPlatformAsset(rel.assets ?? []);
+    const asset = findPlatformAsset(rel.assets ?? [], target);
     return {
       version,
       notes: (rel.body ?? '').trim(),

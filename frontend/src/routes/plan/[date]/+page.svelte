@@ -8,6 +8,7 @@
   import { Sparkles, Sunrise, CornerUpLeft, CircleCheck, ArrowLeft, ArrowRight, Check, Quote } from 'lucide-svelte';
   import { prefs } from '$lib/stores/prefs.svelte';
   import { aiStatus } from '$lib/stores/aiStatus.svelte';
+  import { unfinishedBefore } from '$lib/rollover';
 
   let date       = $derived(page.params.date ?? today());
   let yesterday  = $derived(offsetDate(date, -1));
@@ -38,12 +39,14 @@
         if (yPlan.reflection) yesterdayReflection = yPlan.reflection;
       } catch { /* ignore */ }
 
-      const [yTasks, dTasks] = await Promise.all([
-        api.tasks.listByDate(yesterday),
+      // The past week's unfinished work, not just yesterday's (on a Monday it's
+      // Friday's).
+      const [prevTasks, dTasks] = await Promise.all([
+        unfinishedBefore(date),
         api.tasks.listByDate(date),
       ]);
 
-      carryover  = yTasks.filter(t => t.status !== 'done' && t.status !== 'cancelled');
+      carryover  = prevTasks;
       todayTasks = dTasks;
       selected   = new Set(carryover.map(t => t.id)); // pre-select all
     } catch (e) {
@@ -262,10 +265,10 @@
           <span class="ritual-icon" style="background: var(--sempa-accent-bg); color: var(--sempa-accent-ink);">
             <CornerUpLeft size={22} strokeWidth={2} />
           </span>
-          <h1 class="type-date" style="color: var(--sempa-text);">From yesterday</h1>
+          <h1 class="type-date" style="color: var(--sempa-text);">Still to do</h1>
           <p class="mt-1 text-sm" style="color: var(--sempa-text-soft);">
             {carryover.length === 0
-              ? "You cleared your board yesterday. Nicely done."
+              ? "Nothing left over from the past week. Nicely done."
               : `${carryover.length} task${carryover.length !== 1 ? 's' : ''} didn't get done. Move them to today?`}
           </p>
         </div>

@@ -108,6 +108,20 @@ export async function getDecorationLayout(): Promise<string | null> {
     return null;
 }
 
+/** What this desktop build is and how it was installed (see `install_target`
+ *  in commands.rs). `format` is Linux-only: deb, rpm, appimage or flatpak. */
+export type InstallTarget = { os: string; arch: string; format: string };
+
+export async function getInstallTarget(): Promise<InstallTarget | null> {
+    const t = getTauri();
+    if (!t) return null;
+    try {
+        return (await t.invoke('install_target')) as InstallTarget;
+    } catch {
+        return null;
+    }
+}
+
 export async function quickAddTask(title: string, plannedDate?: string): Promise<string | null> {
     const t = getTauri();
     if (t) {

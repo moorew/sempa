@@ -18,9 +18,14 @@ Sempa ships with a **brand-controlled in-app update experience**:
 The checker polls the GitHub Releases feed for `moorew/sempa`
 (`src/lib/stores/updates.svelte.ts`), compares the latest published tag against
 the running build (`__APP_VERSION__`, injected from `package.json` by Vite), and
-when a newer release exists surfaces the notes and the Windows installer
-download link. The *Download* action opens the signed installer from the
-GitHub release — the user runs it to update. This works on **web and desktop**
+when a newer release exists surfaces the notes and the download link for the
+installer that matches the running build. The desktop shell reports its OS, CPU
+architecture and, on Linux, how it was installed (`install_target` in
+`commands.rs`: deb, rpm, AppImage or Flatpak), so Windows gets the
+`x64`/`arm64` setup.exe and Linux gets the package for its own architecture and
+format. Flatpak gets no prompt, since Flathub delivers its updates. The
+*Download* action opens that asset from the GitHub release, and the user runs it
+to update. This works on **web and desktop**
 and needs **no code signing**.
 
 The version is single-sourced from `frontend/package.json`; the release tag is

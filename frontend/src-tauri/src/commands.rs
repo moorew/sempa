@@ -284,3 +284,63 @@ pub fn window_decoration_layout(app: AppHandle) -> Option<String> {
         None
     }
 }
+
+// ── Install target (for the update checker) ──────────────────────────────────
+
+/// What this build is and how it was installed, so the update checker offers
+/// the matching release asset: the right OS, the right CPU architecture, and on
+/// Linux the right package format. Before this the checker always offered the
+/// Windows installer, and picking a Linux asset by hand made it easy to grab the
+/// arm64 .deb on an amd64 machine, which the software installer then refuses.
+#[derive(serde::Serialize)]
+pub struct InstallTarget {
+    /// `std::env::consts::OS`: "windows", "linux", "macos".
+    os: &'static str,
+    /// `std::env::consts::ARCH` of this binary: "x86_64", "aarch64", ….
+    arch: &'static str,
+    /// Linux only: "deb", "rpm", "appimage" or "flatpak". Empty elsewhere.
+    format: &'static str,
+}
+
+#[tauri::command]
+pub fn install_target() -> InstallTarget {
+    InstallTarget {
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        format: linux_install_format(),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_install_format() -> &'static str {
+    use std::path::Path;
+    if std::env::var_os("FLATPAK_ID").is_some() || Path::new("/.flatpak-info").exists() {
+        return "flatpak";
+    }
+    if std::env::var_os("APPIMAGE").is_some() {
+        return "appimage";
+    }
+    // Installed through the package manager: dpkg keeps a file list per package.
+    if Path::new("/var/lib/dpkg/info/sempa.list").exists() {
+        return "deb";
+    }
+    let in_usr = std::env::current_exe()
+        .map(|p| p.starts_with("/usr"))
+        .unwrap_or(false);
+    if in_usr && (Path::new("/var/lib/rpm").exists() || Path::new("/usr/lib/sysimage/rpm").exists()) {
+        return "rpm";
+    }
+    // Unknown (e.g. run from an extracted package): go by the distro family.
+    if Path::new("/etc/debian_version").exists() {
+        "deb"
+    } else if Path::new("/etc/redhat-release").exists() || Path::new("/etc/SuSE-release").exists() {
+        "rpm"
+    } else {
+        "appimage"
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn linux_install_format() -> &'static str {
+    ""
+}
