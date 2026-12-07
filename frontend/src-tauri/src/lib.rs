@@ -353,6 +353,7 @@ pub fn run() {
             commands::secret_get,
             commands::secret_set,
             commands::secret_delete,
+            commands::install_target,
         ])
         .run(context);
 

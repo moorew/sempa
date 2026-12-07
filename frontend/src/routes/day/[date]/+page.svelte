@@ -39,6 +39,7 @@
   import { projectStore } from '$lib/stores/projects.svelte';
   import { projectProgress, relativeDue, type ProjectProgress } from '$lib/projectProgress';
   import type { DailyPlan } from '$lib/types';
+  import { unfinishedBefore } from '$lib/rollover';
 
   // "date" is used to anchor the week and mark today
   let date      = $derived(page.params.date ?? clock.today);
@@ -72,6 +73,9 @@
   // Rollover
   let rolloverTasks    = $state<Task[]>([]);
   let rolloverDismissed = $state(false);
+  // "yesterday" when it all is, else "earlier" (e.g. Friday's, seen on Monday).
+  const rolloverWhen = $derived(
+    rolloverTasks.every(t => t.planned_date === offsetDate(todayDate, -1)) ? 'yesterday' : 'earlier');
 
   let kanbanScroll  = $state<HTMLElement | undefined>();
   let weekGrid      = $state<HTMLElement | undefined>();
@@ -338,14 +342,25 @@
     } catch { /* keep stale on failure */ }
   }
 
-  async function loadRollover() {
+  // Unfinished work from the past week (not just yesterday: on a Monday it's
+  // Friday's). Re-checked when the day turns over, since a window left open
+  // overnight never remounts, and a dismissal only lasts for the day it was made.
+  async function loadRollover(day: string) {
     try {
-      const prev = await api.tasks.listByDate(offsetDate(todayDate, -1));
-      rolloverTasks = prev.filter(t => (t.status === 'planned' || t.status === 'in_progress') && !t.recurrence_origin_id);
+      const prev = await unfinishedBefore(day);
+      if (day === todayDate) rolloverTasks = prev;
     } catch { /* ignore */ }
   }
 
-  onMount(() => { loadRollover(); timeInsights.ensure(); });
+  $effect(() => {
+    const day = todayDate;
+    untrack(() => {
+      rolloverDismissed = false;
+      void loadRollover(day);
+    });
+  });
+
+  onMount(() => { timeInsights.ensure(); });
 
   // (Re)initialise the rolling board around the anchored date: reset the column
   // range, request its weeks, and flag that the scroll needs re-anchoring. Tasks
@@ -376,7 +391,7 @@
     const ev = realtime.lastEvent;
     if (!ev) return;
     if (ev.type === 'task:change' || ev.type === 'objective:change') reloadLoaded();
-    if (ev.type === 'task:change') untrack(() => { void loadProjectTasks(); });
+    if (ev.type === 'task:change') untrack(() => { void loadProjectTasks(); void loadRollover(todayDate); });
   });
 
   // Handle FAB deep link — runs on mount AND whenever search params change
@@ -1195,7 +1210,7 @@
     <div class="tint mx-4 mb-3 flex items-center gap-3 rounded-[20px] px-4 py-3 animate-slide-down"
          style="--tint: #d3a24a;">
       <p class="flex-1 text-[13px] font-semibold">
-        <strong>{rolloverTasks.length}</strong> from yesterday
+        <strong>{rolloverTasks.length}</strong> from {rolloverWhen}
       </p>
       <button onclick={rolloverAll}
               class="h-9 rounded-full px-4 text-[12.5px] font-bold"
@@ -1460,7 +1475,7 @@
           <path stroke-linecap="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
         <p class="min-w-0 flex-1 truncate text-[13px] font-medium">
-          <strong>{rolloverTasks.length}</strong> unfinished from yesterday:
+          <strong>{rolloverTasks.length}</strong> unfinished from {rolloverWhen}:
           {rolloverTasks.slice(0,2).map(t=>t.title).join(', ')}{rolloverTasks.length > 2 ? '...' : ''}
         </p>
         <button onclick={rolloverAll}

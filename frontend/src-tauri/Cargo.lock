@@ -3917,7 +3917,7 @@ dependencies = [
 
 [[package]]
 name = "sempa"
-version = "1.34.2"
+version = "1.34.3"
 dependencies = [
  "chrono",
  "gtk",
