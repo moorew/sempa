@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w
 # ── Stage 3: Final image ─────────────────────────────────────────────────────
 # Pinned base (not :latest) so rebuilds are reproducible; Dependabot's docker
 # updates bump it. wget (busybox, already in alpine) backs the health check.
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 RUN apk --no-cache add ca-certificates tzdata \
     && addgroup -S sempa && adduser -S -G sempa -u 10001 sempa
 WORKDIR /app
