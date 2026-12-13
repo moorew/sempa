@@ -39,7 +39,7 @@
     "@capacitor/browser": "^8.0.5",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.5.3",
-    "@capacitor/ios": "^8.6.3",
+    "@capacitor/ios": "^9.1.0",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/splash-screen": "^8.0.2",
     "@tauri-apps/api": "^2.12.5",
