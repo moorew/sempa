@@ -6,6 +6,15 @@ based on [Keep a Changelog](https://keepachangelog.com/), and Sempa follows
 (`vX.Y.Z`) with auto-generated notes on the
 [Releases page](https://github.com/moorew/sempa/releases).
 
+## [1.34.4] - 2026-12-29
+
+### Security
+- **Patched vulnerable dependencies.** The server is now built with Go 1.27.5
+  (was 1.27.4), and `go.mod` pins 1.26.12 (was 1.26.11), which fixes five
+  standard-library vulnerabilities in HTTP and file-upload handling. The build
+  and test tooling moves to patched versions of `tar`, `semver`, `minimatch`
+  and `parse5`; none of those ship in the app.
+
 ## [1.34.3] - 2026-12-07
 
 ### Fixed
